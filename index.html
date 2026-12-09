@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Trainscape</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #87c9e8; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; touch-action: none; }
+  #hud { position: fixed; top: 10px; left: 12px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5); pointer-events: none; z-index: 5; }
+  #hud .title { font-weight: 700; font-size: 18px; letter-spacing: .5px; }
+  #hud .sub { font-size: 12px; opacity: .9; }
+  #speedo { position: fixed; top: 10px; right: 12px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5); font-size: 14px; font-weight: 600; text-align: right; pointer-events: none; z-index: 5; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; z-index: 5; }
+  .btn { border: 0; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600; color: #21351f; background: rgba(255,255,255,.85); box-shadow: 0 2px 6px rgba(0,0,0,.25); min-width: 52px; }
+  .btn.active { background: #2f7d32; color: #fff; }
+  .btn.drive { background: #b3402e; color: #fff; }
+  #hint { position: fixed; bottom: 64px; left: 0; right: 0; text-align: center; color: #fff; font-size: 12px; text-shadow: 0 1px 3px rgba(0,0,0,.5); pointer-events: none; z-index: 5; }
+  #file { display: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="hud"><div class="title">Trainscape</div><div class="sub">a FunLine Industries world</div></div>
+<div id="speedo"></div>
+<div id="hint"></div>
+<div id="bar"></div>
+<input type="file" id="file" accept="application/json,.json">
+<script type="module" src="main.js"></script>
+</body>
+</html>
