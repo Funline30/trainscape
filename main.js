@@ -815,8 +815,16 @@ function renderButtons() {
     const t = TRAINS[train.idx];
     const ws = document.createElement('button'); ws.className = 'btn'; ws.textContent = t.horn === 'whistle' ? 'Whistle' : t.horn === 'bell' ? 'Bell' : 'Horn';
     ws.onclick = () => { ensureAudio(); ensureEngine(); (t.horn === 'whistle' ? whistle : t.horn === 'bell' ? bell : horn)(); };
-    const tr = document.createElement('button'); tr.className = 'btn'; tr.textContent = t.name; tr.onclick = () => { loadTrain((train.idx + 1) % TRAINS.length); renderButtons(); };
-    bar.append(dn, sl, ws, tr);
+    const shortNames = ['Steam', 'Trolley', 'Diesel', 'Freight', 'Bullet'];
+    TRAINS.forEach((tt, i) => {
+      const eb = document.createElement('button');
+      eb.className = 'btn' + (i === train.idx ? ' active' : '');
+      eb.textContent = shortNames[i] || tt.name;
+      eb.title = tt.name;
+      eb.onclick = () => { loadTrain(i); renderButtons(); };
+      bar.appendChild(eb);
+    });
+    bar.append(dn, sl, ws);
   } else {
     TOOLS.forEach(([id, label]) => {
       const b = document.createElement('button');
