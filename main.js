@@ -234,7 +234,7 @@ function makeTender() {
     tilt.add(lump);
   }
   tilt.add(truck(1.3, wheels));
-  g.userData = { tilt, wheels, rods };
+  g.userData = { tilt, wheels, rods, len: 1.9 }
   scene.add(g);
   return g;
 }
@@ -261,7 +261,7 @@ function makeBoxcar() {
     }
   }
   tilt.add(truck(1.6, wheels));
-  g.userData = { tilt, wheels, rods };
+  g.userData = { tilt, wheels, rods, len: 2.9 }
   scene.add(g);
   return g;
 }
@@ -287,7 +287,7 @@ function makeFlatcar() {
   crate2.position.set(0.45, 1.28, 0.5);
   tilt.add(crate1, crate2);
   tilt.add(truck(1.6, wheels));
-  g.userData = { tilt, wheels, rods };
+  g.userData = { tilt, wheels, rods, len: 2.9 }
   scene.add(g);
   return g;
 }
@@ -320,7 +320,7 @@ function makeCaboose() {
   const p2 = plat.clone(); p2.position.z = -1.25;
   tilt.add(p2);
   tilt.add(truck(1.4, wheels));
-  g.userData = { tilt, wheels, rods };
+  g.userData = { tilt, wheels, rods, len: 2.3 }
   scene.add(g);
   return g;
 }
