@@ -100,27 +100,31 @@ scene.add(sleepers);
 /* ---------- train ---------- */
 function makeCar(len, color, isLoco) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(len, 1.0, 1.4), new THREE.MeshLambertMaterial({ color }));
-  body.position.y = 0.95;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.95, len), new THREE.MeshLambertMaterial({ color }));
+  body.position.y = 1.0;
   g.add(body);
   if (isLoco) {
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 1.4), new THREE.MeshLambertMaterial({ color: 0x8c2f23 }));
-    cab.position.set(-len / 2 + 0.7, 1.25, 0);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.5, 1.1), new THREE.MeshLambertMaterial({ color: 0x8c2f23 }));
+    cab.position.set(0, 1.45, -len / 2 + 0.65);
     g.add(cab);
-    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.7, 10), new THREE.MeshLambertMaterial({ color: 0x333333 }));
-    stack.position.set(len / 2 - 0.9, 1.7, 0);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.21, 0.65, 10), new THREE.MeshLambertMaterial({ color: 0x333333 }));
+    stack.position.set(0, 1.8, len / 2 - 0.85);
     g.add(stack);
-    const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, len * 0.55, 12), new THREE.MeshLambertMaterial({ color: 0x222222 }));
-    nose.rotation.x = Math.PI / 2; nose.rotation.z = Math.PI / 2;
-    nose.position.set(len / 4, 1.15, 0);
+    const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, len * 0.5, 12), new THREE.MeshLambertMaterial({ color: 0x222222 }));
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 1.2, len / 4);
     g.add(nose);
+    const cow = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.25), new THREE.MeshLambertMaterial({ color: 0xb23b2e }));
+    cow.position.set(0, 0.55, len / 2 + 0.1);
+    g.add(cow);
+    g.userData.stack = stack;
   }
-  const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.12, 12);
+  const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.1, 14);
   const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1c1c1c });
-  for (const zz of [-0.55, 0.55]) for (const xx of [-len / 2 + 0.5, len / 2 - 0.5]) {
+  for (const zz of [-len / 2 + 0.55, len / 2 - 0.55]) for (const xx of [-0.6, 0.6]) {
     const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.rotation.x = Math.PI / 2;
-    w.position.set(xx, 0.28, zz);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(xx, 0.5, zz);
     g.add(w);
   }
   scene.add(g);
@@ -134,11 +138,38 @@ function placeCars() {
     const u = s / L;
     const p = curve.getPointAt(u), tan = curve.getTangentAt(u);
     cars[i].position.copy(p);
-    m4.lookAt(p, p.clone().add(tan), up);
+    m4.lookAt(p, p.clone().sub(tan), up);
     cars[i].quaternion.setFromRotationMatrix(m4);
   }
 }
 placeCars();
+
+/* ---------- smoke ---------- */
+const puffs = [];
+const puffGeo = new THREE.SphereGeometry(0.22, 8, 8);
+let puffTimer = 0;
+function updateSmoke(dt) {
+  puffTimer -= dt;
+  const stack = cars[0].userData.stack;
+  if (stack && S.speed > 0.4 && puffTimer <= 0) {
+    puffTimer = 0.32;
+    const m = new THREE.Mesh(puffGeo, new THREE.MeshLambertMaterial({ color: 0xf2f2f2, transparent: true, opacity: 0.85 }));
+    stack.getWorldPosition(m.position);
+    m.userData = { life: 0, vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.6 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4) };
+    scene.add(m);
+    puffs.push(m);
+  }
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const m = puffs[i];
+    m.userData.life += dt;
+    m.position.addScaledVector(m.userData.vel, dt);
+    m.userData.vel.multiplyScalar(1 - dt * 0.6);
+    const k = m.userData.life / 1.6;
+    m.material.opacity = Math.max(0, 0.85 * (1 - k));
+    m.scale.setScalar(1 + k * 1.8);
+    if (k >= 1) { scene.remove(m); m.material.dispose(); puffs.splice(i, 1); }
+  }
+}
 
 /* ---------- scenery factories ---------- */
 const palette = [0xd9b382, 0xbcd2e8, 0xe8d5b7, 0xc9dfc4, 0xdda8a0];
@@ -324,6 +355,7 @@ function tick() {
   S.speed += (S.targetSpeed - S.speed) * Math.min(1, dt * 2.2);
   S.s = (S.s + S.speed * dt) % L;
   placeCars();
+  updateSmoke(dt);
 
   // walking
   if (S.mode === 'explore') {
