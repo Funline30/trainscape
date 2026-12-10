@@ -22,6 +22,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -30,8 +33,8 @@ scene.fog = new THREE.Fog(0x9fd8ef, 90, 220);
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
 
-scene.add(new THREE.HemisphereLight(0xdff3ff, 0x5a7d4a, 0.9));
-const sun = new THREE.DirectionalLight(0xfff2d8, 1.1);
+scene.add(new THREE.HemisphereLight(0xdff3ff, 0x5a7d4a, 1.15));
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.45);
 sun.position.set(40, 60, 20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -86,7 +89,7 @@ for (let i = 0; i < N; i++) {
   leftPts.push(p.clone().add(side.clone().multiplyScalar(0.72)));
   rightPts.push(p.clone().add(side.clone().multiplyScalar(-0.72)));
 }
-const railMat = new THREE.MeshPhongMaterial({ color: 0x7a8088, shininess: 90, specular: 0x555555 });
+const railMat = new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.3, metalness: 0.9 });
 scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftPts, true), 360, 0.07, 6, true), railMat));
 scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightPts, true), 360, 0.07, 6, true), railMat));
 
@@ -128,17 +131,17 @@ scene.add(stones);
 
 /* ---------- train (real-ish steam roster) ---------- */
 const MAT = {
-  black: new THREE.MeshPhongMaterial({ color: 0x1d1d1f, shininess: 24 }),
-  dark: new THREE.MeshPhongMaterial({ color: 0x2b2b2e, shininess: 16 }),
-  red: new THREE.MeshLambertMaterial({ color: 0x8c2f23 }),
-  redCar: new THREE.MeshLambertMaterial({ color: 0x9c3a2b }),
-  greenCar: new THREE.MeshLambertMaterial({ color: 0x3f6b3f }),
-  yellow: new THREE.MeshLambertMaterial({ color: 0xc9a13b }),
-  steel: new THREE.MeshPhongMaterial({ color: 0x82898f, shininess: 70, specular: 0x444444 }),
-  coal: new THREE.MeshLambertMaterial({ color: 0x141414 }),
-  wood: new THREE.MeshLambertMaterial({ color: 0x7a5a3a }),
-  glass: new THREE.MeshLambertMaterial({ color: 0x223038 }),
-  white: new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }),
+  black: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.35, metalness: 0.55 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2b2b2e, roughness: 0.5, metalness: 0.45 }),
+  red: new THREE.MeshStandardMaterial({ color: 0x8c2f23, roughness: 0.3, metalness: 0.15 }),
+  redCar: new THREE.MeshStandardMaterial({ color: 0x9c3a2b, roughness: 0.42, metalness: 0.12 }),
+  greenCar: new THREE.MeshStandardMaterial({ color: 0x3f6b3f, roughness: 0.42, metalness: 0.12 }),
+  yellow: new THREE.MeshStandardMaterial({ color: 0xc9a13b, roughness: 0.28, metalness: 0.65 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0x9aa2a9, roughness: 0.24, metalness: 0.85 }),
+  coal: new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.9, metalness: 0.05 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.85 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x223038, roughness: 0.1, metalness: 0.4 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 }),
 };
 
 function wheel(r, w) {
@@ -194,6 +197,23 @@ function makeLoco() {
   const sand = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), MAT.black);
   sand.position.set(0, 1.56, 0.05);
   tilt.add(sand);
+  /* detail pass: boiler bands, handrails, bell */
+  for (const bz of [-0.15, 0.65, 1.35]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.05, 16), MAT.steel);
+    band.geometry.rotateX(Math.PI / 2);
+    band.position.set(0, 1.15, bz);
+    tilt.add(band);
+  }
+  for (const sx of [-0.47, 0.47]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.3, 6), MAT.steel);
+    rail.geometry.rotateX(Math.PI / 2);
+    rail.position.set(sx, 1.62, 0.4);
+    tilt.add(rail);
+  }
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), MAT.yellow);
+  bell.scale.y = 0.85; bell.position.set(0, 1.72, -0.35);
+  tilt.add(bell);
+
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.22, 10), MAT.yellow);
   lamp.geometry.rotateX(Math.PI / 2);
   lamp.position.set(0, 1.85, 2.2);
@@ -228,11 +248,15 @@ function makeLoco() {
   deck.position.set(0, 0.78, 0.2);
   tilt.add(deck);
 
-  const cow1 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.08), MAT.red);
-  cow1.position.set(-0.34, 0.55, 2.35); cow1.rotation.y = 0.5;
-  const cow2 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.08), MAT.red);
-  cow2.position.set(0.34, 0.55, 2.35); cow2.rotation.y = -0.5;
-  tilt.add(cow1, cow2);
+  const pilot = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 0.5), MAT.red);
+  pilot.rotation.x = 0.5; pilot.position.set(0, 0.4, 2.3);
+  tilt.add(pilot);
+  for (let ci = 0; ci < 7; ci++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.06), MAT.steel);
+    slat.rotation.x = 0.5;
+    slat.position.set(-0.42 + ci * 0.14, 0.5, 2.28);
+    tilt.add(slat);
+  }
 
   // drivers + coupling rods
   const driverZ = [-0.45, 0.3, 1.05];
@@ -897,8 +921,8 @@ function renderButtons() {
     });
     const vb = document.createElement('button');
     vb.className = 'btn';
-    vb.textContent = 'View: ' + (S.view === 'chase' ? 'Chase' : S.view === 'cab' ? 'Cab' : 'Trackside');
-    vb.onclick = cycleView;
+    vb.textContent = 'Camera: ' + (S.view === 'chase' ? 'Chase' : S.view === 'cab' ? 'Cab' : 'Trackside');
+    vb.onclick = () => { cycleView(); renderButtons(); };
     bar.append(dn, sl, ws, vb);
   } else {
     TOOLS.forEach(([id, label]) => {
@@ -911,6 +935,9 @@ function renderButtons() {
     const sv = document.createElement('button'); sv.className = 'btn'; sv.textContent = 'Save'; sv.onclick = downloadScene;
     const ld = document.createElement('button'); ld.className = 'btn'; ld.textContent = 'Load'; ld.onclick = () => fileInput.click();
     bar.append(sv, ld);
+    const cv = document.createElement('button'); cv.className = 'btn'; cv.textContent = 'Camera';
+    cv.onclick = () => { S.mode = 'drive'; S.speed = 0; S.targetSpeed = 2; cycleView(); renderButtons(); };
+    bar.append(cv);
   }
 }
 function downloadScene() {
