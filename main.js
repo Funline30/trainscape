@@ -10,6 +10,8 @@ const S = {
   walkPos: new THREE.Vector3(8, 1.7, 14),
   objects: [],
   MAX_SPEED: 9,
+  view: 'chase', chaseYaw: 0, chaseH: 3.5,
+  cabYaw: 0, cabPitch: 0, sideAnchor: null,
 };
 const keys = new Set();
 
@@ -18,6 +20,8 @@ const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -29,6 +33,12 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 50
 scene.add(new THREE.HemisphereLight(0xdff3ff, 0x5a7d4a, 0.9));
 const sun = new THREE.DirectionalLight(0xfff2d8, 1.1);
 sun.position.set(40, 60, 20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
+sun.shadow.camera.near = 10; sun.shadow.camera.far = 220;
+sun.shadow.bias = -0.0005;
 scene.add(sun);
 
 /* ---------- ground ---------- */
@@ -37,6 +47,7 @@ const ground = new THREE.Mesh(
   new THREE.MeshLambertMaterial({ color: 0x58a14e })
 );
 ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
 scene.add(ground);
 for (let i = 0; i < 14; i++) {
   const patch = new THREE.Mesh(
@@ -63,6 +74,7 @@ const bed = new THREE.Mesh(
   new THREE.MeshLambertMaterial({ color: 0x8d8578 })
 );
 bed.scale.y = 0.5; bed.position.y = -0.02;
+bed.receiveShadow = true;
 scene.add(bed);
 
 const N = 360;
@@ -74,7 +86,7 @@ for (let i = 0; i < N; i++) {
   leftPts.push(p.clone().add(side.clone().multiplyScalar(0.72)));
   rightPts.push(p.clone().add(side.clone().multiplyScalar(-0.72)));
 }
-const railMat = new THREE.MeshLambertMaterial({ color: 0x6b6f76 });
+const railMat = new THREE.MeshPhongMaterial({ color: 0x7a8088, shininess: 90, specular: 0x555555 });
 scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftPts, true), 360, 0.07, 6, true), railMat));
 scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightPts, true), 360, 0.07, 6, true), railMat));
 
@@ -94,15 +106,35 @@ for (let i = 0; i < slCount; i++) {
 }
 scene.add(sleepers);
 
+/* ballast stones along the bed */
+const stoneCount = 900;
+const stones = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(0.09, 0.06, 0.13),
+  new THREE.MeshLambertMaterial({ color: 0x8d8578 }),
+  stoneCount
+);
+for (let i = 0; i < stoneCount; i++) {
+  const u = Math.random();
+  const p = curve.getPointAt(u), tan2 = curve.getTangentAt(u);
+  const side2 = new THREE.Vector3().crossVectors(tan2, up).normalize();
+  const off = (Math.random() - 0.5) * 2.2;
+  m4.identity();
+  m4.makeRotationY(Math.random() * Math.PI);
+  m4.setPosition(p.x + side2.x * off, 0.04, p.z + side2.z * off);
+  stones.setMatrixAt(i, m4);
+}
+stones.receiveShadow = true;
+scene.add(stones);
+
 /* ---------- train (real-ish steam roster) ---------- */
 const MAT = {
-  black: new THREE.MeshLambertMaterial({ color: 0x1d1d1f }),
-  dark: new THREE.MeshLambertMaterial({ color: 0x2b2b2e }),
+  black: new THREE.MeshPhongMaterial({ color: 0x1d1d1f, shininess: 24 }),
+  dark: new THREE.MeshPhongMaterial({ color: 0x2b2b2e, shininess: 16 }),
   red: new THREE.MeshLambertMaterial({ color: 0x8c2f23 }),
   redCar: new THREE.MeshLambertMaterial({ color: 0x9c3a2b }),
   greenCar: new THREE.MeshLambertMaterial({ color: 0x3f6b3f }),
   yellow: new THREE.MeshLambertMaterial({ color: 0xc9a13b }),
-  steel: new THREE.MeshLambertMaterial({ color: 0x6b6f76 }),
+  steel: new THREE.MeshPhongMaterial({ color: 0x82898f, shininess: 70, specular: 0x444444 }),
   coal: new THREE.MeshLambertMaterial({ color: 0x141414 }),
   wood: new THREE.MeshLambertMaterial({ color: 0x7a5a3a }),
   glass: new THREE.MeshLambertMaterial({ color: 0x223038 }),
@@ -166,6 +198,20 @@ function makeLoco() {
   lamp.geometry.rotateX(Math.PI / 2);
   lamp.position.set(0, 1.85, 2.2);
   tilt.add(lamp);
+  const head = new THREE.SpotLight(0xfff3d0, 1.4, 22, 0.45, 0.5, 1.1);
+  head.position.set(0, 1.85, 2.25);
+  const headTarget = new THREE.Object3D();
+  headTarget.position.set(0, 0.2, 14);
+  g.add(headTarget);
+  head.target = headTarget;
+  tilt.add(head);
+  /* cab interior: control stand + throttle lever, visible from the cab view */
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.34), MAT.black);
+  stand.position.set(0.42, 1.6, -0.5);
+  tilt.add(stand);
+  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 6), MAT.steel);
+  lever.position.set(0.42, 2.0, -0.5);
+  tilt.add(lever);
 
   const cab = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.5, 1.5), MAT.red);
   cab.position.set(0, 1.5, -1.05);
@@ -203,6 +249,7 @@ function makeLoco() {
     }
     const rod = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, driverZ[2] - driverZ[0] + 0.5), MAT.steel);
     rod.position.set(sx + (sx < 0 ? -0.09 : 0.09), R, (driverZ[0] + driverZ[2]) / 2);
+    rod.userData.sx = sx + (sx < 0 ? -0.09 : 0.09);
     tilt.add(rod); rods.push(rod);
   }
   // lead truck
@@ -487,6 +534,9 @@ function loadTrain(idx) {
   train.idx = idx;
   const t = TRAINS[idx];
   train.parts = t.build();
+  for (const part of train.parts) {
+    part.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  }
   train.offs = [];
   let acc = 0;
   for (let i = 0; i < train.parts.length; i++) {
@@ -687,6 +737,7 @@ function spawnObject(o) {
   g.rotation.y = o.rot || 0;
   const sc = o.scale || 1;
   g.scale.set(sc, sc, sc);
+  g.traverse(ob => { if (ob.isMesh) { ob.castShadow = true; ob.receiveShadow = true; } });
   g.userData.idx = S.objects.length;
   built.add(g);
   S.objects.push(o);
@@ -718,6 +769,7 @@ spawnObject({ type: 'rock', x: 30, z: 10, rot: 0, scale: 1 });
   st.add(sign);
   st.position.set(10, 0, 33.6);
   st.rotation.y = Math.PI;
+  st.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(st);
 
   const wt = new THREE.Group();
@@ -734,6 +786,7 @@ spawnObject({ type: 'rock', x: 30, z: 10, rot: 0, scale: 1 });
     wt.add(leg);
   }
   wt.position.set(-33, 0, 2);
+  wt.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(wt);
 }
 
@@ -746,10 +799,18 @@ function toggleMode() {
 }
 function setTool(t) { S.tool = t; renderButtons(); }
 function throttle(d) { S.targetSpeed = Math.max(0, Math.min(S.MAX_SPEED, S.targetSpeed + d)); }
+function cycleView() {
+  S.view = S.view === 'chase' ? 'cab' : S.view === 'cab' ? 'side' : 'chase';
+  if (S.view === 'chase') { S.chaseYaw = 0; S.chaseH = 3.5; }
+  if (S.view === 'cab') { S.cabYaw = 0; S.cabPitch = 0; }
+  if (S.view === 'side') S.sideAnchor = null;
+  renderButtons();
+}
 
 addEventListener('keydown', e => {
   keys.add(e.key.toLowerCase());
   if (e.key === 'e') toggleMode();
+  if (e.key.toLowerCase() === 'c' && S.mode === 'drive') cycleView();
   if (e.key === '1') setTool('tree');
   if (e.key === '2') setTool('rock');
   if (e.key === '3') setTool('house');
@@ -769,6 +830,16 @@ renderer.domElement.addEventListener('pointermove', e => {
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   moved += Math.abs(dx) + Math.abs(dy);
   lastX = e.clientX; lastY = e.clientY;
+  if (S.mode === 'drive') {
+    if (S.view === 'chase') {
+      S.chaseYaw += dx * 0.006;
+      S.chaseH = Math.max(1.2, Math.min(9, S.chaseH + dy * 0.012));
+    } else if (S.view === 'cab') {
+      S.cabYaw = Math.max(-1.2, Math.min(1.2, S.cabYaw + dx * 0.004));
+      S.cabPitch = Math.max(-0.5, Math.min(0.45, S.cabPitch + dy * 0.003));
+    }
+    return;
+  }
   S.yaw -= dx * 0.005;
   S.pitch = Math.max(-1.3, Math.min(1.2, S.pitch - dy * 0.004));
 });
@@ -824,7 +895,11 @@ function renderButtons() {
       eb.onclick = () => { loadTrain(i); renderButtons(); };
       bar.appendChild(eb);
     });
-    bar.append(dn, sl, ws);
+    const vb = document.createElement('button');
+    vb.className = 'btn';
+    vb.textContent = 'View: ' + (S.view === 'chase' ? 'Chase' : S.view === 'cab' ? 'Cab' : 'Trackside');
+    vb.onclick = cycleView;
+    bar.append(dn, sl, ws, vb);
   } else {
     TOOLS.forEach(([id, label]) => {
       const b = document.createElement('button');
@@ -883,8 +958,16 @@ function tick() {
   for (let i = 0; i < train.parts.length; i++) {
     const ud = train.parts[i].userData;
     for (const w of ud.wheels) w.rotation.x = S.dist / w.userData.r;
-    for (const rod of ud.rods) {
-      rod.position.y = (ud.R || 0.42) + Math.sin(S.dist / (ud.R || 0.42)) * 0.16;
+    if (ud.rods && ud.rods.length && ud.R) {
+      const phase = S.dist / ud.R;
+      for (const rod of ud.rods) {
+        if (rod.userData.sx !== undefined) {
+          rod.position.x = rod.userData.sx + Math.cos(phase) * 0.13;
+          rod.position.y = ud.R + Math.sin(phase) * 0.13;
+        } else {
+          rod.position.y = ud.R + Math.sin(phase) * 0.16;
+        }
+      }
     }
     if (ud.tilt) {
       const u1 = (S.s - train.offs[i] + L) % L / L;
@@ -940,10 +1023,31 @@ function tick() {
     hint.textContent = 'tap the ground to place · drag to look · WASD / buttons below';
   } else {
     const p = curve.getPointAt(S.s / L), tan = curve.getTangentAt(S.s / L);
-    const want = p.clone().sub(tan.clone().multiplyScalar(8)).add(new THREE.Vector3(0, 3.5, 0));
-    camera.position.lerp(want, Math.min(1, dt * 3));
-    camera.lookAt(p.clone().add(tan.clone().multiplyScalar(6)).add(new THREE.Vector3(0, 1, 0)));
-    hint.textContent = 'ride the rails · + go / - slow · whistle button or W key';
+    const side3 = new THREE.Vector3().crossVectors(tan, up).normalize();
+    const bob = Math.sin(S.dist * 2.6) * 0.02 * Math.min(1, S.speed / 3);
+    if (S.view === 'cab') {
+      const eye = p.clone()
+        .addScaledVector(tan, -1.0)
+        .addScaledVector(side3, 0.42)
+        .add(new THREE.Vector3(0, 1.92 + bob, 0));
+      camera.position.copy(eye);
+      const look = eye.clone().addScaledVector(tan, 10).applyAxisAngle(up, S.cabYaw);
+      look.y += S.cabPitch * 10;
+      camera.lookAt(look);
+      hint.textContent = 'cab view · drag to look around · C key or View button to switch';
+    } else if (S.view === 'side') {
+      if (!S.sideAnchor) S.sideAnchor = p.clone().addScaledVector(side3, 7).setY(1.4);
+      if (S.sideAnchor.distanceTo(p) > 46) S.sideAnchor.copy(p).addScaledVector(tan, 18).addScaledVector(side3, 7).setY(1.4);
+      camera.position.lerp(S.sideAnchor, Math.min(1, dt * 5));
+      camera.lookAt(p.clone().add(new THREE.Vector3(0, 1.2, 0)));
+      hint.textContent = 'trackside view · watch the train roll past · View button to switch';
+    } else {
+      const behind = tan.clone().multiplyScalar(-8).applyAxisAngle(up, S.chaseYaw);
+      const want = p.clone().add(behind).add(new THREE.Vector3(0, S.chaseH, 0));
+      camera.position.lerp(want, Math.min(1, dt * 3));
+      camera.lookAt(p.clone().addScaledVector(tan, 6).add(new THREE.Vector3(0, 1, 0)));
+      hint.textContent = 'chase view · drag to swing the camera around the train · C key to switch views';
+    }
   }
   speedo.textContent = Math.round(S.speed * TRAINS[train.idx].mphK) + ' mph';
 
